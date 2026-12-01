@@ -124,7 +124,7 @@ class EveryVersionArgIsPinnedInVersions(unittest.TestCase):
 # base's own layers — 41 for v2026.10.4, which takes a daemon-loaded build to
 # `max depth exceeded` at 95 instructions. Recount when OPENCLAW_UPSTREAM moves:
 # the arm64 manifest of ghcr.io/openclaw/openclaw:<tag> lists them.
-BASE_LAYERS = 41
+BASE_LAYERS = 46
 MAX_LAYERS = 122 - BASE_LAYERS
 
 LAYER = re.compile(r"^(RUN|COPY|ADD)\b")
