@@ -128,16 +128,21 @@ RUN apt-get update \
 # tea CLI + Gitea MCP server, the Gitea half of the forge layer's tooling.
 # Same shape as the gh block above; arm64 only, same as the image. `tea`
 # publishes a bare binary rather than an archive, the MCP a tar.gz.
+# Fetched from dl.gitea.com, Gitea's static download host, not the release
+# pages on gitea.com: those are served by the gitea.com web app, which can be
+# down (502/504) while dl.gitea.com keeps serving the same files.
 ARG TEA_VERSION
 ARG GITEA_MCP_VERSION
 USER root
 RUN apt-get update \
  && apt-get install -y --no-install-recommends curl ca-certificates \
- && curl -fsSL -o /usr/local/bin/tea \
-      "https://gitea.com/gitea/tea/releases/download/v${TEA_VERSION}/tea-${TEA_VERSION}-linux-arm64" \
+ && curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 20 \
+      -o /usr/local/bin/tea \
+      "https://dl.gitea.com/tea/${TEA_VERSION}/tea-${TEA_VERSION}-linux-arm64" \
  && chmod 0755 /usr/local/bin/tea \
- && curl -fsSL -o /tmp/gitea-mcp.tar.gz \
-      "https://gitea.com/gitea/gitea-mcp/releases/download/v${GITEA_MCP_VERSION}/gitea-mcp_Linux_arm64.tar.gz" \
+ && curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors --connect-timeout 20 \
+      -o /tmp/gitea-mcp.tar.gz \
+      "https://dl.gitea.com/gitea-mcp/${GITEA_MCP_VERSION}/gitea-mcp_Linux_arm64.tar.gz" \
  && tar -xzf /tmp/gitea-mcp.tar.gz -C /tmp \
  && mv /tmp/gitea-mcp /usr/local/bin/gitea-mcp \
  && chmod 0755 /usr/local/bin/gitea-mcp \
@@ -195,9 +200,24 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl apt-transport-https lsb-release gnupg \
  && mkdir -p /etc/apt/keyrings \
- && curl -sLS https://packages.microsoft.com/keys/microsoft.asc \
-      | gpg --dearmor -o /etc/apt/keyrings/microsoft.gpg \
+ # BOTH Microsoft signing keys, in one keyring. microsoft.asc (EB3E94ADBE1229CF)
+ # signs the older repositories; microsoft-2025.asc (EE4D7792F748182B) signs
+ # packages.microsoft.com/debian/13, which the SQL tools layer below reads
+ # since the base image moved to trixie. With only the old key, that layer
+ # failed with "Missing key EE4D7792F748182B". Dearmored keyrings can simply
+ # be concatenated, and `-f` makes a failed download fail the build.
+ && { curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | gpg --dearmor \
+   && curl -fsSL https://packages.microsoft.com/keys/microsoft-2025.asc | gpg --dearmor; \
+    } > /etc/apt/keyrings/microsoft.gpg \
+ # The azure-cli repository trails Debian: when the base image moved to trixie
+ # (openclaw v2026.11.13) it had no trixie suite yet, and `apt-get update`
+ # died on a 404 for its Release file. Use the image's own release where
+ # Microsoft publishes one, bookworm otherwise. The bookworm package bundles
+ # its own Python, so it does not depend on the newer system's.
  && AZ_REPO="$(lsb_release -cs)" \
+ && if ! curl -sfI "https://packages.microsoft.com/repos/azure-cli/dists/${AZ_REPO}/Release" >/dev/null; then \
+      echo "azure-cli has no ${AZ_REPO} suite; using bookworm"; AZ_REPO=bookworm; \
+    fi \
  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli/ $AZ_REPO main" \
       > /etc/apt/sources.list.d/azure-cli.list \
  && apt-get update \
@@ -241,7 +261,7 @@ RUN apt-get update \
 # Invoked as `python3 -m pip`, not `pip`: Debian's packaging has moved which of
 # pip / pip3 / neither ends up on PATH more than once, and the module form is
 # the spelling that has always worked.
-ARG PYMONGO_VERSION=4.19.0
+ARG PYMONGO_VERSION=4.20.2
 USER root
 RUN set -eu; \
     apt-get update; \
