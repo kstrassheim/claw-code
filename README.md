@@ -340,8 +340,8 @@ with `agent-models` runs on it.
 | ✗ | ✗ | ✓ | Mistral Large | Mistral Medium |
 | ✗ | any | ✗ | — | `check-llm-secrets` fails the PR / deploy; the init container also fail-fasts without any key |
 
-The chat (not the runners) fails over along `model.fallbacks`: MiniMax M3
-first, then whichever of Kimi and Mistral still has a key. A story can be
+The chat (not the runners) fails over along `model.fallbacks`: MiniMax M4
+first, then M3, then whichever of Kimi and Mistral still has a key. A story can be
 pinned to one model with a label — see the planning section.
 
 How the render works (see `010-openclaw-config.yaml` and the
@@ -422,7 +422,7 @@ GET /issues?filter=assigned     `kubectl exec claw-code-pod -- ls .fixer-locks/`
   doesn't permanently hold a repo.
 - **Coding agent**: same Node.js runtime as the chat bot, same
   rendered `~/.openclaw/openclaw.json` (MiniMax M3.1 Flash primary,
-  MiniMax M3, Kimi K3 and Mistral Large as chat fallbacks), same MCP
+  MiniMax M4, MiniMax M3, Kimi K3 and Mistral Large as chat fallbacks), same MCP
   servers and skills.
 
 The watcher CronJob, its service account, RBAC (the cron pod needs
