@@ -918,7 +918,7 @@ COPY --chmod=0755 estimate-batch.sh        /usr/local/bin/estimate-batch
 # The verdict poster, guarded: it refuses a verdict naming a commit the
 # run is not reviewing. Both posters go through it — the agent and the
 # wrapper's fallback.
-COPY --chmod=0755 review-verdict forge-cli /usr/local/bin/
+COPY --chmod=0755 review-verdict forge-cli sync-agents-md /usr/local/bin/
 
 # Shared Python modules. Installed FLAT and extension-less alongside the
 # scripts because that is how they are imported at runtime — by bare name,

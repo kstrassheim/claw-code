@@ -221,6 +221,34 @@ data:
     #!/bin/sh
     set -eu
 
+    # The tools documentation, written into AGENTS.md.
+    #
+    # AGENTS.md, because openclaw retired TOOLS.md: it is no longer loaded, and
+    # doctor (migrate-state) imports one it finds by ADDING it to AGENTS.md, so
+    # every edit to the docs left another full copy behind. sync-agents-md
+    # replaces one marked block instead, and removes the copies doctor made.
+    _ws="/home/node/.openclaw/workspace"
+    _doc="/opt/claw-tools-md/TOOLS.md"
+    if [ -s "$_doc" ]; then
+      mkdir -p "$_ws"
+      _sync=/opt/claw-scripts/sync-agents-md
+      [ -f "$_sync" ] || _sync=/usr/local/bin/sync-agents-md
+      _rc=0
+      python3 "$_sync" "$_ws/AGENTS.md" "$_doc" \
+        /home/node/.openclaw/backups/tools-md-migration || _rc=$?
+      # 3 = no AGENTS.md yet (a fresh workspace). Hand the document over as
+      # TOOLS.md this once: doctor imports it next, and the following start
+      # turns that import into the managed block.
+      if [ "$_rc" = 3 ]; then
+        cp -f "$_doc" "$_ws/TOOLS.md"
+        echo "[tools] no AGENTS.md yet - left TOOLS.md for doctor to import"
+      elif [ "$_rc" != 0 ]; then
+        echo "[tools] WARNING: AGENTS.md not updated (exit $_rc) - the agent keeps the previous docs" >&2
+      fi
+    else
+      echo "[tools] WARNING: $_doc is missing or empty - leaving AGENTS.md as it is" >&2
+    fi
+
     # Treat the placeholder strings (from sealed-secret stubs) the same
     # as "unset" so we don't silently activate a provider with garbage.
     is_set() {

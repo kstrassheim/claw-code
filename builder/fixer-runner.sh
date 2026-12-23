@@ -3094,7 +3094,7 @@ fi
 
 # Read the bot's persona (IDENTITY.md) and voice (SOUL.md) from the
 # workspace so they're in this turn's prompt instead of relying on
-# the --local runtime's auto-bootstrap (only TOOLS.md is reliably
+# the --local runtime's auto-bootstrap (only AGENTS.md is reliably
 # injected today). Snapshotted at invocation time; if the agent
 # edits these files mid-run, the next turn picks up the new version.
 WORKSPACE_DIR="\${HOME:-/home/node}/.openclaw/workspace"

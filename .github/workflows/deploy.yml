@@ -781,12 +781,12 @@ jobs:
               | kubectl apply --server-side --force-conflicts -f -
           done
 
-      - name: Build and apply openclaw-tools-md ConfigMap from k8s/tools/
+      - name: Build and apply claw-code-tools-md ConfigMap from k8s/tools/
         # The per-tool TOOLS-*.md files are the bot's self-description;
         # they're concatenated into a single TOOLS.md key on the
-        # openclaw-tools-md ConfigMap, mounted read-only at
-        # ~/.openclaw/workspace/TOOLS.md by the openclaw container
-        # (subPath file mount in 020-deployment.yaml).
+        # claw-code-tools-md ConfigMap. render-config mounts it at
+        # /opt/claw-tools-md and writes it into a marked block of
+        # workspace/AGENTS.md (openclaw no longer loads TOOLS.md).
         #
         # Order matters: TOOLS.md is the index/header, then gitflow first
         # (foundational rules), then host-specific docs, then capability
@@ -807,8 +807,8 @@ jobs:
       # The Deployment now carries a checksum of this content in its pod
       # template, so applying it re-rolls the pod. If the ConfigMaps were
       # applied afterwards (as they were), that new pod would come up mounting
-      # the PREVIOUS content — and subPath mounts, which TOOLS.md uses, never
-      # refresh in place, so it would keep serving the stale file for the whole
+      # the PREVIOUS content — and the tools docs are written into AGENTS.md
+      # once, at pod start, so it would keep serving the stale docs for the whole
       # life of the pod. Applying them first means the pod that the checksum
       # change rolls is the pod that mounts the content the checksum describes.
       - name: Apply k8s/ manifests
