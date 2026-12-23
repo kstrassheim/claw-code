@@ -32,7 +32,7 @@ claw-code/
 │   ├── 030-service.yaml               # ClusterIP service
 │   ├── 040-networkpolicy.yaml         # default-deny + allow-dns
 │   ├── 050-issue-watcher.yaml         # Issue-watcher CronJob + RBAC + chat skill
-│   └── tools/                         # Per-tool TOOLS-*.md (assembled into openclaw-tools-md ConfigMap by deploy.yml)
+│   └── tools/                         # Per-tool TOOLS-*.md (assembled into the claw-code-tools-md ConfigMap at deploy, written into AGENTS.md at pod start)
 └── .github/workflows/
     ├── validate.yml      # On PR to main: check secrets, tofu plan, docker build (no push)
     ├── deploy.yml        # On push to main: tofu apply, then (image build ∥ apply secrets), kubectl apply, rollout
@@ -303,7 +303,7 @@ has instead of re-pulling ~1.8 GB.
 There is deliberately no `kubectl rollout restart` in the deploy. The pod also
 carries `checksum/scripts` and `checksum/tools-md` annotations covering the
 ConfigMaps it mounts, so a deploy re-rolls exactly when the image, the shipped
-scripts, or `TOOLS.md` changed — and does nothing, in seconds, when none of
+scripts, or the tools docs changed — and does nothing, in seconds, when none of
 them did.
 
 To build locally for testing (arm64 host or buildx multi-platform):
@@ -727,7 +727,9 @@ K8s manifests in `k8s/` are applied to the cluster by `deploy.yml`'s
 
 1. Logs into Azure via OIDC.
 2. Assembles the per-tool `k8s/tools/TOOLS-*.md` files into the
-   `openclaw-tools-md` ConfigMap.
+   `claw-code-tools-md` ConfigMap. `render-config` writes it into a marked
+   block of the bot's `AGENTS.md` on every pod start (`builder/sync-agents-md`);
+   openclaw no longer loads `TOOLS.md`.
 3. Fetches admin kubeconfig with `az aks get-credentials --admin`.
 4. Runs `kubectl apply -f k8s/`.
 5. `kubectl rollout restart deployment/openclaw -n openclaw` so the

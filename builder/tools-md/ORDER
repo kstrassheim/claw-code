@@ -1,4 +1,4 @@
-# Concatenation order for TOOLS.md, one filename per line.
+# Concatenation order for the tools docs in AGENTS.md, one filename per line.
 #
 # This used to live only inside the ArgoCD pre-sync hook, which meant the
 # order was a property of the deployment rather than of the documents. It is

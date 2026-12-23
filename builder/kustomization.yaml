@@ -89,11 +89,12 @@ configMapGenerator:
       # like everything else. (probe-skill-dirs.sh, verify-skills-locked.sh
       # and verify-lockdown-effective.sh are deliberately absent: those run in
       # CI against the checkout and the built image, never in the pod.)
+      - sync-agents-md=sync-agents-md
       - list-loadable-skills=list-loadable-skills.sh
       - lock-skill-dirs=lock-skill-dirs.sh
 
   # C — the tools documentation, as individual parts. render-config assembles
-  # them into workspace/TOOLS.md at pod start, from the same ORDER the image
+  # them into workspace/AGENTS.md at pod start, from the same ORDER the image
   # build used, so the two can never disagree about the sequence.
   #
   # The assembled document is NOT generated here and NOT committed: kustomize

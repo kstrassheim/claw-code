@@ -1,10 +1,8 @@
 <!--
   Managed by the claw-code k8s manifests. Source of truth:
-  builder/tools-md/*.md. Concatenated in ORDER by the image build
-  workflow into the openclaw-tools-md ConfigMap and mounted read-only
-  at ~/.openclaw/workspace/TOOLS.md (subPath file mount in
-  k8s/020-deployment.yaml). Edits to this file inside the pod will
-  fail with EROFS — change builder/tools-md/ in the repo instead.
+  builder/tools-md/*.md. Concatenated in ORDER and written into this
+  marked block of AGENTS.md on every pod start. Edits inside the block
+  are overwritten — change builder/tools-md/ in the repo instead.
 -->
 
 # claw-code — coding agent capabilities
@@ -14,6 +12,19 @@ self-description: when you don't know whether a capability is
 wired, look here first. Anything **not** mentioned here is **not
 wired** — surface that to the user instead of inventing tool
 names or pretending you can act.
+
+## Calling `exec`
+
+In code mode, call `exec` directly and pass the limit as
+`timeoutSeconds`:
+
+```js
+const r = await exec({ command: "python3 /tmp/script.py", timeoutSeconds: 120 });
+text(r);
+```
+
+- `tools.exec(...)` does not exist (`ReferenceError: tools is not defined`).
+- `timeout` is rejected (`exec parameter "timeout" is unsupported`).
 
 ## What this image bundles
 

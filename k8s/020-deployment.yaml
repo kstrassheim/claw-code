@@ -70,7 +70,7 @@ spec:
         azure.workload.identity/use: "true"
       annotations:
         # These two carry the CONTENT of the ConfigMaps the pod mounts, so a
-        # change to the shipped scripts or to TOOLS.md changes the pod template
+        # change to the shipped scripts or the tools docs changes the pod template
         # and `kubectl apply` re-rolls on its own.
         #
         # This replaced an unconditional `kubectl rollout restart` on every
@@ -136,7 +136,7 @@ spec:
             - -c
             - |
               # Pre-create the subPath parent dirs that the main container's
-              # ConfigMap bind-mounts (workspace/TOOLS.md, workspace/skills/
+              # ConfigMap bind-mounts (workspace/skills/
               # issue-watcher/SKILL.md) target. If we don't, kubelet creates
               # them at main-container start as root:root mode 0755. fsGroup
               # re-chgrps to gid 1000 but doesn't add g+w, so node can't write
@@ -211,8 +211,6 @@ spec:
               node /app/openclaw.mjs doctor --fix --non-interactive
           envFrom:
             - configMapRef:
-                name: claw-code-tools-md
-            - configMapRef:
                 name: claw-code-config
             - secretRef:
                 name: claw-code-secrets
@@ -224,9 +222,6 @@ spec:
               mountPath: /opt/claw-scripts
             - name: workspace
               mountPath: /home/node/.openclaw
-            - name: tools-md
-              mountPath: /home/node/.openclaw/workspace/TOOLS.md
-              subPath: TOOLS.md
             - name: skill-developer
               mountPath: /home/node/.openclaw/workspace/skills/developer/SKILL.md
               subPath: SKILL.md
@@ -317,6 +312,16 @@ spec:
               mountPath: /template
             - name: render-scripts
               mountPath: /scripts
+            # Carries sync-agents-md, which render-config runs.
+            - name: claw-scripts
+              mountPath: /opt/claw-scripts
+            # The assembled tools docs, which render-config writes into
+            # workspace/AGENTS.md. Outside the workspace on purpose: openclaw
+            # retired workspace/TOOLS.md, and doctor cannot remove a mounted
+            # one, so it would copy it into AGENTS.md again on every change.
+            - name: tools-md
+              mountPath: /opt/claw-tools-md
+              readOnly: true
             # Needed so render-config.sh can write the merged config into
             # /home/node/.openclaw/openclaw.json. fix-perms init runs first
             # and ensures the dir is writable by gid 1000.
@@ -352,8 +357,6 @@ spec:
           command: ["node", "/app/openclaw.mjs", "doctor", "--fix", "--non-interactive"]
           envFrom:
             - configMapRef:
-                name: claw-code-tools-md
-            - configMapRef:
                 name: claw-code-config
             - secretRef:
                 name: claw-code-secrets
@@ -368,9 +371,6 @@ spec:
               mountPath: /opt/claw-scripts
             - name: workspace
               mountPath: /home/node/.openclaw
-            - name: tools-md
-              mountPath: /home/node/.openclaw/workspace/TOOLS.md
-              subPath: TOOLS.md
             - name: skill-developer
               mountPath: /home/node/.openclaw/workspace/skills/developer/SKILL.md
               subPath: SKILL.md
@@ -460,8 +460,6 @@ spec:
               name: bridge
           envFrom:
             - configMapRef:
-                name: claw-code-tools-md
-            - configMapRef:
                 name: claw-code-config
             - secretRef:
                 name: claw-code-secrets
@@ -477,9 +475,6 @@ spec:
             # identity/) didn't persist.
             - name: workspace
               mountPath: /home/node/.openclaw
-            - name: tools-md
-              mountPath: /home/node/.openclaw/workspace/TOOLS.md
-              subPath: TOOLS.md
             # `developer` chat skill — drives the kubectl toggle
             # commands for the issue-fixer subsystem (the CronJob
             # itself is still named issue-watcher; only the

@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Put the assembled tools document into AGENTS.md, exactly once.
+
+openclaw retired workspace/TOOLS.md: only AGENTS.md is loaded, and
+`doctor --fix` moves a TOOLS.md it finds into AGENTS.md. It imports by adding,
+never by replacing, so every edit to builder/tools-md/ left another complete
+copy behind. Two copies made a 262,000 character file against a 200,000 cap,
+with the outdated one contradicting the current one.
+
+So the document is written here instead, between two markers. Everything
+outside the markers belongs to the agent and is never touched, with one
+exception: the copies doctor imported. Those are removed only where they are
+byte-identical to the original doctor archived, so a copy anybody has edited
+stays and is reported.
+
+Usage: sync-agents-md AGENTS_MD DOCUMENT [ARCHIVE_DIR]
+Exits 3 when AGENTS_MD does not exist, and writes nothing.
+"""
+
+import glob
+import os
+import re
+import sys
+
+BEGIN = "<!-- BEGIN claw-code tools documentation (managed) -->"
+END = "<!-- END claw-code tools documentation (managed) -->"
+IMPORT_HEADING = "### Local notes (migrated from TOOLS.md)"
+# First line of the comment every imported copy starts with.
+IMPORTED = "Managed by the claw-code k8s manifests."
+
+
+def drop_imported(text: str, originals: list) -> tuple:
+    """(text without doctor's copies, where the first one was or None)."""
+    spot = None
+    for original in originals:
+        original = original.strip()
+        if not original:
+            continue
+        # Whole lines only: a copy whose last line somebody continued is an
+        # edited copy, and cutting the known part out of it would leave the
+        # rest of the sentence behind.
+        exact = re.compile(rf"^{re.escape(original)}[ \t]*$", re.MULTILINE)
+        while found := exact.search(text):
+            head = text[:found.start()].rstrip("\n") + "\n\n"
+            text = head + text[found.end():].lstrip("\n")
+            spot = len(head) if spot is None else min(spot, len(head))
+    if spot is not None:
+        head = text[:spot].rstrip("\n")
+        if head.endswith(IMPORT_HEADING):
+            head = head[:-len(IMPORT_HEADING)].rstrip("\n")
+            text = head + "\n\n" + text[spot:]
+            spot = len(head) + 2
+    return text, spot
+
+
+def merge(text: str, document: str, originals: list) -> str:
+    """AGENTS.md with `document` in the managed block and no other copy."""
+    document = document.strip()
+    if not document:
+        raise ValueError("the tools document is empty")
+    if BEGIN in document or END in document:
+        raise ValueError("the tools document contains the block markers")
+    block = f"{BEGIN}\n{document}\n{END}"
+
+    if text.count(BEGIN) == 1 and text.count(END) == 1 \
+            and text.index(BEGIN) < text.index(END):
+        before = text[:text.index(BEGIN)]
+        after = text[text.index(END) + len(END):]
+        before, _ = drop_imported(before, originals)
+        after, _ = drop_imported(after, originals)
+        return before + block + after
+    if BEGIN in text or END in text:
+        raise ValueError("the block markers in AGENTS.md are damaged")
+
+    text, spot = drop_imported(text, originals)
+    if spot is None:
+        return text.rstrip("\n") + "\n\n" + block + "\n"
+    return text[:spot] + block + "\n\n" + text[spot:]
+
+
+def main(argv: list) -> int:
+    if len(argv) not in (3, 4):
+        print(__doc__, file=sys.stderr)
+        return 2
+    target, source = argv[1], argv[2]
+    if not os.path.exists(target):
+        return 3
+    with open(target, encoding="utf-8") as f:
+        old = f.read()
+    with open(source, encoding="utf-8") as f:
+        document = f.read()
+    originals = []
+    if len(argv) == 4:
+        for path in sorted(glob.glob(os.path.join(argv[3], "*.md"))):
+            with open(path, encoding="utf-8") as f:
+                originals.append(f.read())
+
+    try:
+        new = merge(old, document, originals)
+    except ValueError as exc:
+        print(f"[tools] WARNING: {exc} - leaving AGENTS.md alone",
+              file=sys.stderr)
+        return 1
+    if IMPORTED in new.replace(document.strip(), ""):
+        print("[tools] WARNING: AGENTS.md still holds an imported copy that "
+              "matches no archive - remove it by hand", file=sys.stderr)
+    if new == old:
+        print(f"[tools] AGENTS.md already in sync ({len(new)} chars)")
+        return 0
+    # Replaced in one step: a crash half way must not leave the agent with
+    # half of its own notes.
+    tmp = target + ".sync.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(new)
+    os.chmod(tmp, os.stat(target).st_mode & 0o777)
+    os.replace(tmp, target)
+    print(f"[tools] AGENTS.md updated: {len(old)} -> {len(new)} chars")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))
