@@ -879,6 +879,8 @@ RUN npm install -g --no-audit --no-fund --loglevel=error \
 # would silently reorder it the day someone adds TOOLS-a-something.md.
 COPY --chmod=0644 tools-md/ /usr/local/share/claw-tools/
 RUN set -eu; \
+    # --chmod=0644 applies to the directory too, which shuts uid 1000 out.
+    chmod 0755 /usr/local/share/claw-tools; \
     cd /usr/local/share/claw-tools; \
     grep -v '^#' ORDER | grep -v '^[[:space:]]*$' > /tmp/order.txt; \
     while IFS= read -r f; do \
@@ -887,6 +889,8 @@ RUN set -eu; \
     # shellcheck disable=SC2046
     cat $(tr '\n' ' ' < /tmp/order.txt) > /usr/local/share/claw-tools/TOOLS.assembled.md; \
     rm -f /tmp/order.txt; \
+    setpriv --reuid=1000 --regid=1000 --clear-groups \
+      cat /usr/local/share/claw-tools/TOOLS.assembled.md > /dev/null; \
     echo "assembled TOOLS.md: $(wc -c < /usr/local/share/claw-tools/TOOLS.assembled.md) bytes"
 
 USER root
